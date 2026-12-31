@@ -50,6 +50,27 @@ h1,h2,h3,p{margin:0}h1,h2{letter-spacing:-.06em;line-height:1.06}h1{font-size:cl
 <footer class="wrap"><span>© PS · Fahrtenbuch-Digital</span><a href="#oben">Nach oben ↑</a></footer>
 <script>
 const $=id=>document.getElementById(id),fmt=n=>n.toLocaleString('de-DE'),money=n=>(n/100).toLocaleString('de-DE',{style:'currency',currency:'EUR'}),tabs=[...document.querySelectorAll('.tab')]
+
+function confirmDriver(amount=''){
+ return new Promise(resolve=>{
+  const dlg=document.createElement('dialog')
+  dlg.id='driverCheck'
+  dlg.setAttribute('aria-labelledby','checkTitle')
+  dlg.style.cssText='position:fixed;inset:0;margin:auto;width:min(360px,92vw);height:fit-content;padding:24px;border:0;border-radius:20px;background:white;color:#132237;text-align:center;box-shadow:0 12px 64px #0005'
+  dlg.innerHTML='<h2 id="checkTitle" style="font:700 23px/1.3 system-ui;margin:0 0 16px;color:#12243a">Sind Sie sicher?</h2><div style="display:flex;gap:12px"><button type="button" autofocus style="flex:1;background:#edf1f6;color:#12243a;border:none;border-radius:12px;padding:14px;font:bold 16px system-ui;cursor:pointer">Nein</button><button type="button" style="flex:1;background:#153b64;color:white;border:none;border-radius:12px;padding:14px;font:bold 16px system-ui;cursor:pointer">Ja</button></div>'
+  if(amount){
+   const price=document.createElement('p')
+   price.id='checkPrice';price.textContent='Fahrzeugwäsche · '+amount
+   price.style.cssText='font:600 18px system-ui;color:#135b54;margin:0 0 22px'
+   dlg.firstChild.after(price);dlg.setAttribute('aria-describedby',price.id)
+  }
+  document.body.append(dlg)
+  const [no,yes]=dlg.querySelectorAll('button')
+  no.onclick=()=>dlg.close('no');yes.onclick=()=>dlg.close('yes')
+  dlg.onclose=()=>{dlg.remove();resolve(dlg.returnValue==='yes')}
+  dlg.showModal()
+ })
+}
 let km,cost,litres,dist,trips,month
 function reset(){km=48210;cost=18420;litres=96;dist=[620,870,735,1160,1010,830];trips=18;month=5;show(0)}
 function show(i,message=''){
@@ -61,11 +82,11 @@ function show(i,message=''){
  $('content').innerHTML=title+'<form class="form" id="trip">'+who+'<label>Start · km<input readonly value="'+km+'"></label><label>Ende · km<input type="number" inputmode="numeric" id="end" min="'+(km+1)+'" max="'+(km+5000)+'" required value="'+(km+42)+'"></label><label>Startort<input required value="Augsburg"></label><label>Zielort<input required value="Friedberg"></label><label class="check"><input type="checkbox" checked id="round">Hin und zurück</label><b id="delta">42 km</b><button class="btn primary full">Demofahrt speichern <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></button></form>'
  const update=()=>$('delta').textContent=fmt(Math.max(0,+$('end').value-km))+' km'
  $('end').oninput=update
- $('trip').onsubmit=e=>{e.preventDefault();const n=+$('end').value-km,r=$('round').checked;dist[5]+=n;trips++;km+=n;month=5;show(2,(r?'Hin- und Rückfahrt':'Einfache Fahrt')+' gespeichert · +'+fmt(n)+' km im Juni.')}
+ $('trip').onsubmit=async e=>{e.preventDefault();if(!await confirmDriver())return;const n=+$('end').value-km,r=$('round').checked;dist[5]+=n;trips++;km+=n;month=5;show(2,(r?'Hin- und Rückfahrt':'Einfache Fahrt')+' gespeichert · +'+fmt(n)+' km im Juni.')}
  }else if(i===1){
  $('content').innerHTML=title+'<form class="form" id="expense">'+who+'<label class="full">Vorgang<select id="type"><option>Tanken</option><option>Fahrzeugwäsche</option></select></label><label id="volume">Liter<input id="lit" type="number" inputmode="decimal" min="0.01" step=".01" max="1000" required value="40"></label><label>Gesamtpreis · €<input id="eur" type="number" inputmode="decimal" min=".01" max="9999" step=".01" required value="69.90"></label><button class="btn primary full">Demokosten speichern <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></button></form>'
  $('type').onchange=()=>{const wash=$('type').selectedIndex===1;$('volume').hidden=wash;$('lit').disabled=wash;$('eur').value=wash?'12.50':'69.90'}
- $('expense').onsubmit=e=>{e.preventDefault();const cents=Math.round(100*+$('eur').value);cost+=cents;if(!$('lit').disabled)litres+=+$('lit').value;month=5;show(2,'Kosten gespeichert · +'+money(cents)+' im Juni.')}
+ $('expense').onsubmit=async e=>{e.preventDefault();const cents=Math.round(100*+$('eur').value);if($('lit').disabled&&!await confirmDriver(money(cents)))return;cost+=cents;if(!$('lit').disabled)litres+=+$('lit').value;month=5;show(2,'Kosten gespeichert · +'+money(cents)+' im Juni.')}
  }else{
  const names=['Januar','Februar','März','April','Mai','Juni']
  $('content').innerHTML='<div class="panel"><small>A · FD 204 &nbsp; / &nbsp; '+names[month]+'</small><strong>'+fmt(dist[month])+' <em>km</em></strong></div><div class="chart">'+dist.map((n,k)=>'<button aria-label="'+names[k]+' '+fmt(n)+' Kilometer" class="'+(k===month?'on':'')+'" style="height:'+n/Math.max(...dist)*93+'%"><span>'+names[k].slice(0,3)+'</span></button>').join('')+'</div><p class="fine">Balken auswählen, um den Monat zu vergleichen.</p><div class="summary"><div>Fahrten im Juni<b>'+trips+'</b></div><div>Getankt im Juni<b>'+fmt(litres)+' l</b></div><div class="full">Tanken und Wäsche im Juni<b>'+money(cost)+'</b></div></div><button class="reset" id="again">Weitere Fahrt eintragen →</button>'
