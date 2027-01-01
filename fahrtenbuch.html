@@ -18,7 +18,16 @@ h1,h2,h3,p{margin:0}h1,h2{letter-spacing:-.06em;line-height:1.06}h1{font-size:cl
 @media(max-width:940px){nav{display:none}.split{grid-template-columns:1fr;gap:25px}.tabs{display:flex;flex-wrap:wrap}.tab{width:auto;padding:12px;gap:7px;font-size:14px}.tab svg:last-child{display:none}.cards{grid-template-columns:1fr}.steps{gap:20px}.step{display:block}.step h3{margin-top:10px}.hero .wrap{padding-bottom:144px}.pill{bottom:6%}.hero .flex{max-width:48%}.cta .row{align-items:start;flex-direction:column}.screen{max-width:650px;width:100%;margin:auto}}
 @media(max-width:700px){header{height:72px}.brand{font-size:17px;gap:9px}.logo{width:23px;height:20px;background-size:8px;background:repeating-linear-gradient(90deg,var(--green) 0 6px,transparent 6px 8px)}header .small{font-size:12px;padding:10px 12px}header .small svg{display:none}.hero .wrap{padding:46px 0 0;display:flex;flex-direction:column}.hero .flex{max-width:none}.hero .btn{font-size:14px;padding:14px}.lead{width:100%}h1{font-size:clamp(41px,11.1vw,68px);margin:16px 0}.van{position:relative;top:auto;transform:none;width:112%;right:6%;margin:-10% 0 -7%;order:5}.pill{bottom:4%;right:1%;padding:7px 12px 7px 7px;gap:11px}.pill svg{width:56px;height:56px}.pill b{font-size:13px}.pill small{font-size:11px}.steps{display:grid;padding:30px 0}.step{display:flex}.step h3{margin-top:0}.light,.details{padding:54px 0}.eyebrow{font-size:10px}.cards{margin-top:25px}.form{gap:10px}.tabs{margin:19px 0 12px;gap:5px}.tab{font-size:13px;padding:10px}.tab svg{display:none}.panel{padding:15px}.chart span{font-size:10px}.cta{padding:40px 0}.hero .flex{margin-top:22px}.hero .btn svg{width:17px}.hero .btn{gap:7px}.screen h3{font-size:19px}.form label{font-size:12px}.wrap{width:90%}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
-</style></head>
+.receiptBox{margin:16px 0;padding:14px;border:1px solid #d3dee6;background:#f4f8fa;border-radius:16px}
+.receiptBox small{display:block;color:#465e72;margin:5px 0 10px}
+.receiptActions{display:flex;flex-wrap:wrap;gap:8px}
+.receiptActions button{flex:1 1 124px;font-size:14px;padding:12px 6px}
+.receiptActions button:first-child{background:#183651;color:white}
+.receiptBox img{width:100%;max-height:270px;object-fit:contain;background:#e1e9ee;margin:8px 0;border-radius:9px}
+.receiptBox [hidden]{display:none!important}
+.receiptBox input[type=file]{display:none}
+.receiptLink{display:block;background:#15324c;color:white;text-align:center;padding:12px;border-radius:12px;text-decoration:none}
+ .receiptBox button{border:0;border-radius:12px;background:#d6e5f1;color:#102234;cursor:pointer}.receiptBox{margin:0;color:#152239;font-size:14px}.receiptBox #removePhoto{padding:10px}</style></head>
 <body id="oben"><div style="position:relative;z-index:90;background:#091320;padding:9px 5%;font:600 14px Arial"><a style="color:#ceff49;text-decoration:none" href="./index.html#produkte">← Alle Produkte</a></div><header class="wrap"><a class="brand" href="#oben"><span class="logo"></span>Fahrtenbuch-Digital</a><nav><a href="#ablauf">So geht’s</a><a href="#demo">Vorschau</a><a href="#funktionen">Funktionen</a></nav><a class="btn small" href="#kontakt">Kontakt <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 19 19 5M6 5h13v13"/></svg></a></header>
 <main><section class="hero"><div class="wrap">
 <div class="eyebrow">Für gemeinsam genutzte Fahrzeuge</div>
@@ -72,7 +81,74 @@ function confirmDriver(amount=''){
  })
 }
 let km,cost,litres,dist,trips,month
-function reset(){km=48210;cost=18420;litres=96;dist=[620,870,735,1160,1010,830];trips=18;month=5;show(0)}
+const receiptFields=`<section class="receiptBox full">
+ <b>Quittung oder Rechnung</b>
+ <small>Demo · Nur Testbilder verwenden. Das Foto bleibt bis zum Zurücksetzen oder Neuladen im Browser.</small>
+ <input id="cameraFile" type="file" accept="image/*" capture="environment">
+ <input id="galleryFile" type="file" accept="image/*">
+ <div class="receiptActions">
+  <button type="button" id="snap">Foto aufnehmen</button>
+  <button type="button" id="pick">Bild auswählen</button>
+ </div>
+ <img hidden id="receiptPreview" alt="Vorschau des Belegs">
+ <div role="status" id="photoState"></div>
+ <button type="button" hidden id="removePhoto">Foto entfernen</button>
+</section>`
+
+// Keep only the re-encoded JPEG. The original filename and camera metadata stay on the device.
+async function shrinkReceipt(file){
+ if(!file.size||file.size>25000000||!file.type.startsWith('image/')||file.type.includes('svg'))throw Error()
+ const image=await createImageBitmap(file,{imageOrientation:'from-image'})
+ try{
+  const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d')
+  for(const [edge,quality] of [[2200,.86],[2000,.76],[1700,.72],[1450,.65],[1200,.62]]){
+   const ratio=Math.min(1,edge/Math.max(image.width,image.height))
+   canvas.width=Math.max(1,Math.round(image.width*ratio))
+   canvas.height=Math.max(1,Math.round(image.height*ratio))
+   ctx.fillStyle='white';ctx.fillRect(0,0,canvas.width,canvas.height)
+   ctx.drawImage(image,0,0,canvas.width,canvas.height)
+   const jpeg=canvas.toDataURL('image/jpeg',quality)
+   if(jpeg.startsWith('data:image/jpeg;base64,')&&jpeg.length<=800023)return jpeg
+  }
+  throw Error()
+ }finally{image.close()}
+}
+function attachReceipt(){
+ const box=$('content').querySelector('.receiptBox'),form=box.closest('form')
+ const camera=$('cameraFile'),gallery=$('galleryFile'),preview=$('receiptPreview'),state=$('photoState'),remove=$('removePhoto')
+ const submit=form.querySelector('button[type=submit]')
+ let photo,processing=false,failed=false
+ $('snap').onclick=()=>camera.click()
+ $('pick').onclick=()=>gallery.click()
+ remove.onclick=()=>{
+  photo=undefined;failed=false;preview.removeAttribute('src');preview.hidden=remove.hidden=true
+  state.textContent='';submit.disabled=false
+ }
+ camera.onchange=gallery.onchange=async e=>{
+  const file=e.target.files[0];e.target.value=''
+  if(!file||processing)return
+  processing=true;submit.disabled=true;remove.hidden=preview.hidden=true
+  for(const b of box.querySelectorAll('button'))b.disabled=true
+  state.textContent='Bild wird verkleinert …'
+  try{
+   const url=await shrinkReceipt(file)
+   preview.src=url;preview.hidden=false;photo=url.split(',')[1];failed=false
+   state.textContent='Beleg angefügt · '+Math.ceil(photo.length*.75/1000)+' KB. Bitte Lesbarkeit prüfen.'
+  }catch{
+   failed=true;photo=undefined
+   state.textContent='Bild nicht lesbar oder zu groß. Bitte ein anderes Foto (z. B. JPEG bis 25 MB) wählen oder das Foto entfernen.'
+  }finally{
+   processing=false;remove.hidden=false;submit.disabled=failed
+   for(const b of box.querySelectorAll('button'))b.disabled=false
+  }
+ }
+ return {
+  value(){if(processing||failed)throw Error('Bitte das Foto prüfen.');return photo},
+  freeze(yes){for(const b of box.querySelectorAll('button'))b.disabled=yes}
+ }
+}
+let latestPhoto=null
+function reset(){latestPhoto=null;km=48210;cost=18420;litres=96;dist=[620,870,735,1160,1010,830];trips=18;month=5;show(0)}
 function show(i,message=''){
  tabs.forEach((b,j)=>{b.classList.toggle('active',j===i);b.setAttribute('aria-pressed',j===i)})
  $('msg').textContent=message
@@ -84,13 +160,21 @@ function show(i,message=''){
  $('end').oninput=update
  $('trip').onsubmit=async e=>{e.preventDefault();if(!await confirmDriver())return;const n=+$('end').value-km,r=$('round').checked;dist[5]+=n;trips++;km+=n;month=5;show(2,(r?'Hin- und Rückfahrt':'Einfache Fahrt')+' gespeichert · +'+fmt(n)+' km im Juni.')}
  }else if(i===1){
- $('content').innerHTML=title+'<form class="form" id="expense">'+who+'<label class="full">Vorgang<select id="type"><option>Tanken</option><option>Fahrzeugwäsche</option></select></label><label id="volume">Liter<input id="lit" type="number" inputmode="decimal" min="0.01" step=".01" max="1000" required value="40"></label><label>Gesamtpreis · €<input id="eur" type="number" inputmode="decimal" min=".01" max="9999" step=".01" required value="69.90"></label><button class="btn primary full">Demokosten speichern <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></button></form>'
+ $('content').innerHTML=title+'<form class="form" id="expense">'+who+'<label class="full">Vorgang<select id="type"><option>Tanken</option><option>Fahrzeugwäsche</option></select></label><label id="volume">Liter<input id="lit" type="number" inputmode="decimal" min="0.01" step=".01" max="1000" required value="40"></label><label>Gesamtpreis · €<input id="eur" type="number" inputmode="decimal" min=".01" max="9999" step=".01" required value="69.90"></label>'+receiptFields+'<button type="submit" class="btn primary full">Demokosten speichern <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></button></form>'
+ const receipt=attachReceipt()
  $('type').onchange=()=>{const wash=$('type').selectedIndex===1;$('volume').hidden=wash;$('lit').disabled=wash;$('eur').value=wash?'12.50':'69.90'}
- $('expense').onsubmit=async e=>{e.preventDefault();const cents=Math.round(100*+$('eur').value);if($('lit').disabled&&!await confirmDriver(money(cents)))return;cost+=cents;if(!$('lit').disabled)litres+=+$('lit').value;month=5;show(2,'Kosten gespeichert · +'+money(cents)+' im Juni.')}
+ $('expense').onsubmit=async e=>{e.preventDefault();const cents=Math.round(100*+$('eur').value);if($('lit').disabled&&!await confirmDriver(money(cents)))return;const pic=receipt.value();if(pic)latestPhoto={pic,cents,kind:$('type').value};cost+=cents;if(!$('lit').disabled)litres+=+$('lit').value;month=5;show(2,'Kosten gespeichert · +'+money(cents)+' im Juni.')}
  }else{
  const names=['Januar','Februar','März','April','Mai','Juni']
  $('content').innerHTML='<div class="panel"><small>A · FD 204 &nbsp; / &nbsp; '+names[month]+'</small><strong>'+fmt(dist[month])+' <em>km</em></strong></div><div class="chart">'+dist.map((n,k)=>'<button aria-label="'+names[k]+' '+fmt(n)+' Kilometer" class="'+(k===month?'on':'')+'" style="height:'+n/Math.max(...dist)*93+'%"><span>'+names[k].slice(0,3)+'</span></button>').join('')+'</div><p class="fine">Balken auswählen, um den Monat zu vergleichen.</p><div class="summary"><div>Fahrten im Juni<b>'+trips+'</b></div><div>Getankt im Juni<b>'+fmt(litres)+' l</b></div><div class="full">Tanken und Wäsche im Juni<b>'+money(cost)+'</b></div></div><button class="reset" id="again">Weitere Fahrt eintragen →</button>'
  document.querySelectorAll('.chart button').forEach((b,k)=>b.onclick=()=>{month=k;show(2);document.querySelectorAll('.chart button')[k].focus({preventScroll:true})})
+ if(latestPhoto){
+  const area=document.createElement('details'),head=document.createElement('summary'),img=new Image()
+  head.textContent='Letzten Beleg ansehen · '+latestPhoto.kind+' · '+money(latestPhoto.cents)
+  head.style.cssText='cursor:pointer;font-weight:700;margin:14px 0'
+  img.alt='Letzter Demobeleg';img.style.width='100%';img.src='data:image/jpeg;base64,'+latestPhoto.pic
+  area.append(head,img);$('again').before(area)
+ }
  $('again').onclick=()=>show(0)
  }
 }
